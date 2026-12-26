@@ -19,6 +19,13 @@ class PositionTests(unittest.TestCase):
         self.controls = studio.inspect_source(self.source)["defaults"]
         self.original = studio.render(self.source, self.controls)
 
+    def test_bolt_inside_corners_match_sample_without_dark_notches(self):
+        deck = decode(self.original["deck"])
+        with Image.open(studio.ROOT / "docs/samples/bolt.png") as sample:
+            self.assertEqual(deck.tobytes(), sample.tobytes())
+        for point in [(73, 54), (52, 74)]:
+            self.assertGreater(min(deck.getpixel(point)), 130)
+
     def test_old_settings_and_identity_render_the_same(self):
         self.assertEqual(self.original, studio.render(self.source, dict(self.controls, placement={})))
         self.assertEqual(self.original, studio.render(self.source, dict(self.controls, placement=None)))

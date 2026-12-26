@@ -2,7 +2,15 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-let project = Bundle.main.bundleURL.deletingLastPathComponent()
+// A source build lives beside its renderer. The standalone app carries its own
+// renderer and read-only resources, and stores preferences outside the bundle.
+let bundledRenderer = Bundle.main.url(forAuxiliaryExecutable: "IconRenderer")
+let project = bundledRenderer == nil
+    ? Bundle.main.bundleURL.deletingLastPathComponent()
+    : Bundle.main.bundleURL.appendingPathComponent("Contents/Resources")
+let defaultSettingsURL = bundledRenderer == nil
+    ? project.appendingPathComponent(".studio/settings.json")
+    : URL.applicationSupportDirectory.appendingPathComponent("Anaglyph Icon Maker/settings.json")
 let fileManager = FileManager.default
 
 struct Placement: Codable, Equatable {
@@ -88,14 +96,21 @@ actor Renderer {
         if process?.isRunning != true {
             let worker = Process(), stdin = Pipe(), stdout = Pipe()
             worker.currentDirectoryURL = project
-            worker.executableURL = project.appendingPathComponent(".venv/bin/python")
-            worker.arguments = ["-u", "-m", "anaglyph_icons.studio"]
             worker.standardInput = stdin
             worker.standardOutput = stdout
             var env = ProcessInfo.processInfo.environment
-            env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-            env["DYLD_FALLBACK_LIBRARY_PATH"] = "/opt/homebrew/lib:/usr/local/lib:/usr/lib"
-            env["PYTHONNOUSERSITE"] = "1"
+            if let bundledRenderer {
+                worker.executableURL = bundledRenderer
+                env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+                env["DYLD_FALLBACK_LIBRARY_PATH"] = nil
+                env["DYLD_LIBRARY_PATH"] = nil
+            } else {
+                worker.executableURL = project.appendingPathComponent(".venv/bin/python")
+                worker.arguments = ["-u", "-m", "anaglyph_icons.studio"]
+                env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+                env["DYLD_FALLBACK_LIBRARY_PATH"] = "/opt/homebrew/lib:/usr/local/lib:/usr/lib"
+                env["PYTHONNOUSERSITE"] = "1"
+            }
             worker.environment = env
             try worker.run()
             process = worker
@@ -109,7 +124,7 @@ actor Renderer {
             var reply = Data()
             while reply.last != 10 {
                 let part = output!.availableData
-                if part.isEmpty { throw StudioError("The renderer stopped. Check the project’s Python environment.") }
+                if part.isEmpty { throw StudioError("The renderer stopped. Try reopening Anaglyph Icon Maker.") }
                 reply.append(part)
             }
             return try JSONDecoder().decode(Response.self, from: reply)
@@ -184,13 +199,13 @@ final class Studio: ObservableObject {
     var ready: [Icon] { icons.filter(\.ready) }
     var busy: Int { icons.filter(\.working).count }
 
-    init(settingsURL: URL = project.appendingPathComponent(".studio/settings.json")) {
+    init(settingsURL: URL = defaultSettingsURL) {
         self.settingsURL = settingsURL
         if fileManager.fileExists(atPath: settingsURL.path) {
             do { preferences = try JSONDecoder().decode(Preferences.self, from: Data(contentsOf: settingsURL)) }
             catch {
                 writable = false
-                message = "Couldn’t load .studio/settings.json. Changes will last for this session only."
+                message = "Couldn’t load settings.json. Changes will last for this session only."
             }
         }
     }
@@ -496,7 +511,7 @@ func writeBatch(_ items: [Icon], into destination: URL, frameIndex: Int? = nil) 
             throw StudioError("Choose a frame from one finished animation.")
         }
     }
-    let name = "Anaglyph " + Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
+    let name = "Anaglyph Icon Maker " + Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
         .replacingOccurrences(of: ":", with: "-")
     var folder = destination.appendingPathComponent(name)
     var suffix = 1

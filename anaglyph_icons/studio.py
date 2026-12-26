@@ -16,7 +16,8 @@ from PIL import Image, ImageEnhance, ImageOps
 
 from . import animation, core
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = (Path(sys.executable).parent.parent / "Resources"
+        if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1])
 STYLE = core.load_style(ROOT / "style.json")
 
 

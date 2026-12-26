@@ -127,9 +127,7 @@ struct WorkspaceView: View {
 
     var footer: some View {
         HStack(spacing: 14) {
-            if studio.icons.isEmpty {
-                Label("Local processing", systemImage: "lock").foregroundStyle(secondary)
-            } else {
+            if !studio.icons.isEmpty {
                 if studio.busy > 0 {
                     ProgressView().controlSize(.small)
                     Text("Rendering \(studio.busy)…")

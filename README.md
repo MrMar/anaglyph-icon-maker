@@ -11,9 +11,20 @@ Make a matching set of cyan and magenta icons for your Stream Deck. Drop in your
   <img src="previews/animation-samples/orbit.gif" alt="Animated orbit" width="92">
 </p>
 
+## Download for Mac
+
+Choose the ZIP that matches your Mac in **Apple menu → About This Mac**. Both builds target macOS 14 Sonoma or later.
+
+| Processor | Download | Testing status |
+| --- | --- | --- |
+| Apple silicon (M-series) | [Apple silicon ZIP](https://github.com/MrMar/anaglyph-icon-maker/releases/download/v1.0/Anaglyph-Icon-Maker-1.0-macOS-14.0-arm64.zip) | Tested on macOS 27 |
+| Intel | [Intel ZIP](https://github.com/MrMar/anaglyph-icon-maker/releases/download/v1.0/Anaglyph-Icon-Maker-1.0-macOS-14.0-x86_64.zip) | **Untested on Intel Macs** |
+
+Unzip the download and open **Anaglyph Icon Maker.app**. You can move the app to Applications. The renderer is included and preferences live in `~/Library/Application Support/Anaglyph Icon Maker/`. See the [release notes](RELEASE_NOTES.md) for testing and signing details.
+
 ## Try it on macOS
 
-This is a **source release** for macOS 14 or later. Building the app requires Apple's Command Line Tools, Python 3.11 or later and Cairo. The build downloads Python dependencies into a local virtual environment.
+To build from source, use macOS 14 or later. Building the app requires Apple's Command Line Tools, Python 3.11 or later and Cairo. The build downloads Python dependencies into a local virtual environment.
 
 1. If you need the Command Line Tools, run `xcode-select --install` in Terminal and finish the installer.
 2. Install Python and Cairo. If you use [Homebrew](https://brew.sh/), run `brew install python@3.13 cairo`.
@@ -21,7 +32,7 @@ This is a **source release** for macOS 14 or later. Building the app requires Ap
 4. Double-click **Build and Run.command**. Alternatively, open Terminal in the unzipped folder and run `bash "Build and Run.command"`.
 5. Click **Try 8 sample icons**, select one and change the colour separation. Open **Deck preview** to compare the results at key size.
 
-After the first build, open **Anaglyph Icon Maker.app** directly. Keep it in the project folder alongside the renderer, virtual environment and style file. You can drag the app to the Dock for easy access.
+After the first source build, open **Anaglyph Icon Maker.app** directly. Keep it in the project folder alongside the renderer, virtual environment and style file. You can drag the app to the Dock for easy access.
 
 ## What you can do
 
@@ -38,7 +49,28 @@ Try the [animated inputs](previews/animation-samples) with `-source` in their na
 - [Command-line rendering](docs/cli.md) covers batch processing, contact sheets and style settings.
 - Run `./scripts/test.sh` after building to exercise the Python renderer and Swift integration. Run `./scripts/build_gui.sh` to rebuild without launching.
 
-SwiftUI code lives in `desktop/`. It talks to the Python renderer in `anaglyph_icons/` through a local pipe. Settings live in `.studio/settings.json`. If you work from a Git clone, keep personal artwork in a separate folder such as `sources/mine/` and leave `sources/examples/` for the shared samples.
+SwiftUI code lives in `desktop/`. It talks to the Python renderer in `anaglyph_icons/` through a local pipe. Source build settings live in `.studio/settings.json`. If you work from a Git clone, keep personal artwork in a separate folder such as `sources/mine/` and leave `sources/examples/` for the shared samples.
+
+### Packaging a local test build
+
+Start from a working source build on Apple silicon. Use a separate packaging environment with a Python runtime that supports macOS 14 or earlier. The commands below use the arm64 Python 3.14.7 managed by uv. The regular source environment can keep its own Python and Cairo.
+
+```bash
+uv python install 3.14.7
+"$(uv python find --managed-python 3.14.7)" -m venv .build/sonoma/venv
+.build/sonoma/venv/bin/python -m pip install -r scripts/requirements-mac.txt
+./scripts/package_mac.sh
+```
+
+The first packaging run downloads and verifies the Cairo, Pixman and libpng sources. It builds them with a macOS 14 deployment target and uses Quartz for SVG text. The standalone app includes the compiled renderer. The build rejects binaries that require a newer OS, verifies signatures and tests an extracted copy of the ZIP. It prints the archive path under `.build/`.
+
+### Building the Intel download on Apple silicon
+
+With the same uv-managed Python 3.14.7 packaging environment, run `./scripts/package_intel.sh`. Keep `uv` on your PATH. The script fetches the matching Intel Python and native wheels under `.build/intel/`, builds the graphics libraries and Swift interface for x86_64, and produces a separate ZIP with release notes. The Apple silicon download stays unchanged.
+
+The Intel packaging check is static. On an Intel Mac, use `python3 scripts/test_standalone.py /path/to/Intel.zip` with Pillow installed. Also open the app, try the sample icons and check that stills and animations export correctly.
+
+Check launch and export on a Mac running Sonoma before publishing the build as tested on macOS 14. Review bundled dependency notices before distributing binaries.
 
 ## Credits and licence
 

@@ -297,7 +297,8 @@ def load_artwork(source: Path, canvas_size: int, svg_supersampling: float) -> Im
         try:
             # Supplying only one target dimension lets CairoSVG preserve the
             # source aspect ratio. Normalization fits the result to our square.
-            png_bytes = cairosvg.svg2png(url=str(source), output_width=raster_size)
+            with source.open("rb") as stream:
+                png_bytes = cairosvg.svg2png(file_obj=stream, output_width=raster_size)
             image = Image.open(io.BytesIO(png_bytes))
             image.load()
         except Exception as exc:
